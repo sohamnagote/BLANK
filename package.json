@@ -1,0 +1,33 @@
+{
+  "name": "blank",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "blank": "node scripts/start-blank.mjs",
+    "dev": "next dev -H 127.0.0.1 -p 3737",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3737",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.2.5",
+    "framer-motion": "^12.0.0",
+    "jszip": "^3.10.1",
+    "next": "^16.5.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.5.1",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

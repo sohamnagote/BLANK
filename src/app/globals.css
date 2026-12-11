@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #08080a;
+  --ink-primary: #f4f3ef;
+  --ink-secondary: #a6a39c;
+  --ink-muted: #84817a;
+
+  /* Single accent color: warm amber */
+  --accent: #e09132;
+  --accent-hover: #ea9e42;
+  --accent-ink: #0d0b08;
+  --accent-soft: rgba(224, 145, 50, 0.14);
+  --accent-border: rgba(224, 145, 50, 0.36);
+
+  /* Liquid glass surface tokens */
+  --glass-bg: rgba(18, 18, 21, 0.56);
+  --glass-bg-elevated: rgba(22, 22, 26, 0.78);
+  --glass-row: rgba(255, 255, 255, 0.03);
+  --glass-row-hover: rgba(255, 255, 255, 0.055);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-specular: rgba(255, 255, 255, 0.22);
+  --glass-inner-shadow: rgba(0, 0, 0, 0.45);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-switzer), -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-meta {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Single slow, soft warm amber ambient light shape behind the glass */
+@keyframes amberDrift {
+  0% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, 4%, 0) scale(1.06);
+  }
+  100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+}
+
+.amber-light-field {
+  background: radial-gradient(
+    ellipse 58% 52% at 50% 48%,
+    rgba(224, 145, 50, 0.28) 0%,
+    rgba(194, 114, 28, 0.14) 42%,
+    rgba(140, 74, 16, 0.04) 70%,
+    transparent 100%
+  );
+  filter: blur(72px);
+  animation: amberDrift 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Liquid glass container: clean blur fallback everywhere */
+.glass-surface {
+  position: relative;
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(28px) saturate(165%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+    inset 0 0 32px 0 rgba(255, 255, 255, 0.025),
+    0 24px 64px -16px rgba(0, 0, 0, 0.72);
+}
+
+.glass-popover {
+  background-color: var(--glass-bg-elevated);
+  backdrop-filter: blur(32px) saturate(170%);
+  -webkit-backdrop-filter: blur(32px) saturate(170%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-specular),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+    0 16px 48px -8px rgba(0, 0, 0, 0.78);
+}
+
+/* 1px top specular catchlight tuned toward the warm amber light */
+.glass-specular-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(224, 145, 50, 0.16) 28%,
+    rgba(255, 255, 255, 0.05) 60%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+/* Edge-only SVG displacement refraction for Chromium; clean no-op elsewhere */
+@supports (backdrop-filter: url(#blank-liquid-refract)) {
+  .glass-refract-edge[data-chromium-refract="true"] {
+    backdrop-filter: url(#blank-liquid-refract) blur(10px) saturate(180%);
+    -webkit-backdrop-filter: url(#blank-liquid-refract) blur(10px) saturate(180%);
+  }
+}
+
+.glass-refract-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 20px;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .amber-light-field {
+    animation: none;
+    transform: none;
+  }
+}

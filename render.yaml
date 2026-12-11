@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: blank
+    runtime: docker
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: BLANK_ALLOW_PUBLIC_HOST
+        value: "true"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
