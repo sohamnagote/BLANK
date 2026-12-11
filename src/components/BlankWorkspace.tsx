@@ -26,7 +26,7 @@ import { GlassSurface } from "./GlassSurface";
 import { DropApertureIcon } from "./Icons";
 import { ModeSwitch } from "./ModeSwitch";
 import { SettingsPopover } from "./SettingsPopover";
-import { TopographicBackground } from "./TopographicBackground";
+import { NeuralNoise } from "./ui/neural-noise";
 
 const MAX_CONCURRENT_JOBS = 2;
 
@@ -56,7 +56,6 @@ export function BlankWorkspace() {
     saveFolder: "",
   });
   const [downloadProgress, setDownloadProgress] = useState(0);
-  const [rippleTrigger, setRippleTrigger] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const [pointerPos, setPointerPos] = useState({ x: 0, y: 0 });
   const [notice, setNotice] = useState<string | null>(null);
@@ -574,9 +573,10 @@ export function BlankWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <TopographicBackground
-        progress={downloadProgress}
-        rippleTrigger={rippleTrigger}
+      <NeuralNoise
+        color={[0.88, 0.57, 0.2]}
+        opacity={0.55}
+        speed={0.0008 + downloadProgress * 0.0012}
       />
 
       <main className="relative z-10 flex min-h-dvh w-full flex-col items-center justify-between px-6 py-8 sm:px-8">
@@ -638,7 +638,7 @@ export function BlankWorkspace() {
                   onChangeSaveFolder={(folder) =>
                     setSettings((prev) => ({ ...prev, saveFolder: folder }))
                   }
-                  onLinkPaste={() => setRippleTrigger((c) => c + 1)}
+                  onLinkPaste={() => {}}
                   onProgressChange={setDownloadProgress}
                   onBinariesUpdated={setBinaries}
                 />

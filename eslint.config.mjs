@@ -8,7 +8,7 @@ const eslintConfig = [
     ignores: ["dist/**", ".next/**"],
   },
   {
-    files: ["electron/**/*.cjs"],
+    files: ["electron/**/*.cjs", "scripts/**/*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
     },
