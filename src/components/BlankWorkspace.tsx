@@ -26,7 +26,7 @@ import { GlassSurface } from "./GlassSurface";
 import { DropApertureIcon } from "./Icons";
 import { ModeSwitch } from "./ModeSwitch";
 import { SettingsPopover } from "./SettingsPopover";
-import { NeuralNoise } from "./ui/neural-noise";
+import { GradientBlur } from "./ui/gradient-blur";
 
 const MAX_CONCURRENT_JOBS = 2;
 
@@ -55,7 +55,7 @@ export function BlankWorkspace() {
     zipBatches: true,
     saveFolder: "",
   });
-  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [_downloadProgress, setDownloadProgress] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const [pointerPos, setPointerPos] = useState({ x: 0, y: 0 });
   const [notice, setNotice] = useState<string | null>(null);
@@ -573,11 +573,7 @@ export function BlankWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <NeuralNoise
-        color={[0.88, 0.57, 0.2]}
-        opacity={0.55}
-        speed={0.0008 + downloadProgress * 0.0012}
-      />
+      <GradientBlur color={[224, 145, 50]} radius={96} opacityDecay={0.025} />
 
       <main className="relative z-10 flex min-h-dvh w-full flex-col items-center justify-between px-6 py-8 sm:px-8">
         <header className="flex w-full max-w-[720px] items-center justify-between gap-4">
