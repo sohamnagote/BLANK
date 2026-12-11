@@ -17,6 +17,7 @@
   "build": {
     "appId": "com.blank.app",
     "productName": "BLANK",
+    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "output": "dist"
     },
@@ -24,12 +25,6 @@
       "electron/**/*",
       "public/blank.ico",
       "!node_modules/**/*"
-    ],
-    "extraResources": [
-      {
-        "from": ".next/standalone",
-        "to": "standalone"
-      }
     ],
     "win": {
       "target": [

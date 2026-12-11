@@ -1,5 +1,4 @@
 const { app, BrowserWindow, Menu, session } = require("electron");
-const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
@@ -8,11 +7,18 @@ const path = require("node:path");
 
 const PREFERRED_PORT = 3737;
 const TEMP_ROOT = path.join(os.tmpdir(), "blank-workspace");
+const LOG_FILE = path.join(os.tmpdir(), "blank-electron.log");
+
+function log(msg) {
+  try {
+    fs.appendFileSync(LOG_FILE, `[${new Date().toISOString()}] ${msg}\n`);
+  } catch {
+    // Ignore.
+  }
+}
 
 let mainWindow = null;
-let serverProcess = null;
 let appOrigin = "";
-let isQuitting = false;
 
 function cleanupTempWorkspace() {
   try {
@@ -22,7 +28,7 @@ function cleanupTempWorkspace() {
   }
 }
 
-function buildDesktopEnv() {
+function injectDesktopToolPaths() {
   const extraPaths = [];
   if (process.platform === "win32") {
     const localAppData =
@@ -53,14 +59,9 @@ function buildDesktopEnv() {
 
   const currentPath = process.env.PATH || process.env.Path || "";
   const combinedPath = [...extraPaths, currentPath].filter(Boolean).join(path.delimiter);
-
-  return {
-    ...process.env,
-    PATH: combinedPath,
-    Path: combinedPath,
-    NEXT_TELEMETRY_DISABLED: "1",
-    NODE_ENV: "production",
-  };
+  process.env.PATH = combinedPath;
+  process.env.Path = combinedPath;
+  process.env.NEXT_TELEMETRY_DISABLED = "1";
 }
 
 function findAvailablePort(preferred) {
@@ -113,70 +114,39 @@ function waitForHealth(port, timeoutMs = 20000) {
 function resolveServerPaths() {
   if (app.isPackaged) {
     return {
-      cwd: path.join(process.resourcesPath, "standalone"),
       serverJs: path.join(process.resourcesPath, "standalone", "server.js"),
       iconPath: path.join(process.resourcesPath, "standalone", "public", "blank.ico"),
     };
   }
   const projectRoot = path.resolve(__dirname, "..");
   return {
-    cwd: path.join(projectRoot, ".next", "standalone"),
     serverJs: path.join(projectRoot, ".next", "standalone", "server.js"),
     iconPath: path.join(projectRoot, "public", "blank.ico"),
   };
 }
 
-function stopBackendServer() {
-  if (!serverProcess) return;
-  const proc = serverProcess;
-  serverProcess = null;
-
-  if (proc.pid && process.platform === "win32") {
-    try {
-      spawnSync("taskkill", ["/PID", String(proc.pid), "/T", "/F"], {
-        windowsHide: true,
-        stdio: "ignore",
-      });
-      return;
-    } catch {
-      // Fallback below.
-    }
-  }
-  try {
-    proc.kill("SIGTERM");
-  } catch {
-    // Already exited.
-  }
-}
-
-async function startBackendServer() {
+async function startBackendInProcess() {
+  log("startBackendInProcess: begin");
   cleanupTempWorkspace();
-  const { cwd, serverJs, iconPath } = resolveServerPaths();
+  injectDesktopToolPaths();
 
+  const { serverJs, iconPath } = resolveServerPaths();
+  log(`serverJs=${serverJs} exists=${fs.existsSync(serverJs)}`);
   if (!fs.existsSync(serverJs)) {
     throw new Error(`Standalone Next.js server missing at: ${serverJs}`);
   }
 
   const port = await findAvailablePort(PREFERRED_PORT);
-  const env = {
-    ...buildDesktopEnv(),
-    ELECTRON_RUN_AS_NODE: "1",
-    HOSTNAME: "127.0.0.1",
-    PORT: String(port),
-  };
+  log(`selected port=${port}`);
+  process.env.HOSTNAME = "127.0.0.1";
+  process.env.PORT = String(port);
+  process.env.NODE_ENV = "production";
 
-  serverProcess = spawn(process.execPath, [serverJs], {
-    cwd,
-    env,
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-
-  serverProcess.on("exit", () => {
-    serverProcess = null;
-  });
+  require(serverJs);
+  log("require(serverJs) returned, waiting for health");
 
   await waitForHealth(port);
+  log("health 200 OK");
   appOrigin = `http://127.0.0.1:${port}`;
   return { port, iconPath };
 }
@@ -258,25 +228,20 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     configureDownloads();
-    const { iconPath } = await startBackendServer();
+    const { iconPath } = await startBackendInProcess();
     createMainWindow(iconPath);
   }).catch((err) => {
+    log(`FATAL: ${err && err.stack ? err.stack : String(err)}`);
     console.error("Failed to start BLANK:", err);
-    stopBackendServer();
+    cleanupTempWorkspace();
     app.quit();
   });
 
   app.on("before-quit", () => {
-    isQuitting = true;
-    stopBackendServer();
     cleanupTempWorkspace();
   });
 
   app.on("window-all-closed", () => {
-    if (!isQuitting) {
-      isQuitting = true;
-    }
-    stopBackendServer();
     cleanupTempWorkspace();
     app.quit();
   });
