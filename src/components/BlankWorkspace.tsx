@@ -12,7 +12,6 @@ import {
 import {
   ACCEPT_ATTRIBUTE,
   getFormatForFilename,
-  SUPPORTED_FORMATS,
 } from "@/lib/formats";
 import type {
   BinaryCheckResult,
@@ -586,9 +585,6 @@ export function BlankWorkspace() {
             <span className="text-base font-medium tracking-[-0.015em] text-[var(--ink-primary)]">
               Blank
             </span>
-            <span className="font-mono-meta hidden text-xs text-[var(--ink-muted)] sm:inline">
-              127.0.0.1
-            </span>
           </div>
 
           <ModeSwitch
@@ -685,20 +681,6 @@ export function BlankWorkspace() {
                     <span className="font-mono-meta rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-[var(--ink-secondary)]">
                       Paste Ctrl+V
                     </span>
-                  </div>
-
-                  <div
-                    aria-label="Supported formats"
-                    className="mt-10 flex max-w-[460px] flex-wrap items-center justify-center gap-x-4 gap-y-2"
-                  >
-                    {SUPPORTED_FORMATS.map((fmt) => (
-                      <span
-                        key={fmt.ext}
-                        className="font-mono-meta text-xs tracking-wide text-[var(--ink-muted)]"
-                      >
-                        {fmt.label}
-                      </span>
-                    ))}
                   </div>
                 </div>
               ) : (
