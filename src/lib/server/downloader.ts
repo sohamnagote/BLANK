@@ -13,7 +13,7 @@ import { sanitizeFilename } from "./security";
 import { detectPlatformFromUrl, validatePublicHttpUrl } from "./urlSafety";
 
 export function getDefaultSaveFolder(): string {
-  return path.join(os.homedir(), "Downloads", "Blank");
+  return path.join(os.homedir(), "Downloads");
 }
 
 export function resolveSaveFolder(rawFolder?: string): string {
