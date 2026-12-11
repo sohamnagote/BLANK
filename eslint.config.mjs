@@ -5,6 +5,15 @@ const eslintConfig = [
   ...nextVitals,
   ...nextTypescript,
   {
+    ignores: ["dist/**", ".next/**"],
+  },
+  {
+    files: ["electron/**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
+  {
     rules: {
       "@typescript-eslint/no-unused-vars": [
         "error",
