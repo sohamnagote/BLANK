@@ -87,6 +87,7 @@ const CATEGORY_META: Record<LeakCategory, { label: string }> = {
   software: { label: "Software" },
   comments: { label: "Comment" },
   thumbnail: { label: "Thumbnail" },
+  provenance: { label: "Provenance" },
 };
 
 function classifyTagKey(rawKey: string): LeakCategory | null {
@@ -289,10 +290,18 @@ export async function scanMediaFile(
       signal,
     });
 
+    if (provenance.isProtected) {
+      addLeak(
+        leaksMap,
+        "provenance",
+        provenance.mechanism === "c2pa" ? "C2PA" : "DigitalSourceType",
+        provenance.mechanism === "c2pa"
+          ? "C2PA Content Credentials"
+          : provenance.detail ?? "AI DigitalSourceType"
+      );
+    }
+
     if (!hasExiftool) {
-      if (provenance.isProtected) {
-        return { leaks: [], provenance, preserved };
-      }
       throw new Error(
         "exiftool is required to scan and clean images. Install it and restart."
       );
@@ -327,7 +336,7 @@ export async function scanMediaFile(
 
     return {
       leaks: Array.from(leaksMap.values()),
-      provenance,
+      provenance: { isProtected: false, mechanism: null, reason: null },
       preserved,
     };
   }
@@ -404,13 +413,24 @@ export async function scanMediaFile(
     signal,
   });
 
+  if (provenance.isProtected) {
+    addLeak(
+      leaksMap,
+      "provenance",
+      provenance.mechanism === "c2pa" ? "C2PA" : "DigitalSourceType",
+      provenance.mechanism === "c2pa"
+        ? "C2PA Content Credentials"
+        : provenance.detail ?? "AI DigitalSourceType"
+    );
+  }
+
   const parsedDuration = ffprobe.format?.duration
     ? Number.parseFloat(ffprobe.format.duration)
     : undefined;
 
   return {
     leaks: Array.from(leaksMap.values()),
-    provenance,
+    provenance: { isProtected: false, mechanism: null, reason: null },
     preserved,
     durationSeconds:
       parsedDuration !== undefined && Number.isFinite(parsedDuration) && parsedDuration > 0

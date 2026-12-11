@@ -68,19 +68,36 @@ describe("Blank provenance protection (C2PA & IPTC DigitalSourceType)", () => {
     await fs.rm(tmpDir, { recursive: true, force: true });
   });
 
-  it("leaves C2PA Content Credentials files untouched and never creates output", async () => {
+  it("detects and removes C2PA Content Credentials while leaving original untouched", async () => {
     const c2paFile = path.join(tmpDir, "signed_c2pa.jpg");
     const outFile = path.join(tmpDir, "signed_c2pa_clean.jpg");
 
-    // Embed C2PA JUMBF UUID + marker payload
+    // Generate a real JPEG via ffmpeg, then insert a valid JPEG APP11 (0xFF 0xEB) C2PA JUMBF segment
+    const gen = await execModule.spawnArgs("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=0xE09132:s=32x32:d=0.1",
+      "-frames:v",
+      "1",
+      c2paFile,
+    ]);
+    expect(gen.code).toBe(0);
+
+    const rawJpg = await fs.readFile(c2paFile);
     const jumbPayload = Buffer.concat([
-      TINY_JPG.subarray(0, TINY_JPG.length - 2),
       Buffer.from("jumb", "ascii"),
       Buffer.from("c2pa", "ascii"),
       Buffer.from("d8fec3d61b0e483c92975828877ec481", "hex"),
-      TINY_JPG.subarray(TINY_JPG.length - 2),
     ]);
-    await fs.writeFile(c2paFile, jumbPayload);
+    const app11Len = Buffer.alloc(2);
+    app11Len.writeUInt16BE(jumbPayload.length + 2, 0);
+    const app11Segment = Buffer.concat([Buffer.from([0xff, 0xeb]), app11Len, jumbPayload]);
+    await fs.writeFile(
+      c2paFile,
+      Buffer.concat([rawJpg.subarray(0, 2), app11Segment, rawJpg.subarray(2)])
+    );
     const beforeHash = sha256(await fs.readFile(c2paFile));
 
     const result = await cleanMediaFile({
@@ -90,14 +107,11 @@ describe("Blank provenance protection (C2PA & IPTC DigitalSourceType)", () => {
       jobId: "00000000-0000-4000-8000-000000000001",
     });
 
-    expect(result.protected).toBe(true);
-    expect(result.provenance.isProtected).toBe(true);
-    expect(result.provenance.mechanism).toBe("c2pa");
-
-    // Original must be byte-for-byte untouched and output must not exist
-    const afterHash = sha256(await fs.readFile(c2paFile));
-    expect(afterHash).toBe(beforeHash);
-    await expect(fs.stat(outFile)).rejects.toThrow();
+    expect(result.protected).toBe(false);
+    expect(result.beforeLeaks.some((l) => l.category === "provenance")).toBe(true);
+    expect(result.afterLeaks.some((l) => l.category === "provenance")).toBe(false);
+    expect(sha256(await fs.readFile(c2paFile))).toBe(beforeHash);
+    expect((await fs.stat(outFile)).size).toBeGreaterThan(0);
   });
 
   it("detects c2patool JSON active_manifest and refuses processing", async () => {
@@ -131,15 +145,28 @@ describe("Blank provenance protection (C2PA & IPTC DigitalSourceType)", () => {
     }
   });
 
-  it("leaves IPTC DigitalSourceType AI-generated files untouched", async () => {
-    const aiFile = path.join(tmpDir, "ai_generated.png");
-    const outFile = path.join(tmpDir, "ai_generated_clean.png");
+  it("detects and removes IPTC DigitalSourceType AI-generated tags", async () => {
+    const aiFile = path.join(tmpDir, "ai_generated.jpg");
+    const outFile = path.join(tmpDir, "ai_generated_clean.jpg");
 
-    const xmp = Buffer.from(
-      '<x:xmpmeta><iptcExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</iptcExt:DigitalSourceType></x:xmpmeta>',
-      "utf8"
-    );
-    await fs.writeFile(aiFile, Buffer.concat([TINY_PNG, xmp]));
+    const gen = await execModule.spawnArgs("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      "color=c=0xE09132:s=32x32:d=0.1",
+      "-frames:v",
+      "1",
+      aiFile,
+    ]);
+    expect(gen.code).toBe(0);
+
+    const tag = await execModule.spawnArgs("exiftool", [
+      "-overwrite_original",
+      "-XMP-iptcExt:DigitalSourceType=http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+      aiFile,
+    ]);
+    expect(tag.code).toBe(0);
     const beforeHash = sha256(await fs.readFile(aiFile));
 
     const result = await cleanMediaFile({
@@ -149,11 +176,11 @@ describe("Blank provenance protection (C2PA & IPTC DigitalSourceType)", () => {
       jobId: "00000000-0000-4000-8000-000000000002",
     });
 
-    expect(result.protected).toBe(true);
-    expect(result.provenance.isProtected).toBe(true);
-    expect(result.provenance.mechanism).toBe("iptc-digital-source-type");
+    expect(result.protected).toBe(false);
+    expect(result.beforeLeaks.some((l) => l.category === "provenance")).toBe(true);
+    expect(result.afterLeaks.some((l) => l.category === "provenance")).toBe(false);
     expect(sha256(await fs.readFile(aiFile))).toBe(beforeHash);
-    await expect(fs.stat(outFile)).rejects.toThrow();
+    expect((await fs.stat(outFile)).size).toBeGreaterThan(0);
   });
 });
 

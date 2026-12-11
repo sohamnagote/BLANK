@@ -8,7 +8,8 @@ export type LeakCategory =
   | "timestamps"
   | "software"
   | "comments"
-  | "thumbnail";
+  | "thumbnail"
+  | "provenance";
 
 export interface LeakedField {
   id: string;

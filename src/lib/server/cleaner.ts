@@ -101,17 +101,6 @@ export async function cleanMediaFile(options: CleanOptions): Promise<CleanResult
   onProgress?.(5);
   const preScan = await scanMediaFile(inputPath, kind, signal);
 
-  if (preScan.provenance.isProtected) {
-    return {
-      protected: true,
-      provenance: preScan.provenance,
-      beforeLeaks: preScan.leaks,
-      afterLeaks: preScan.leaks,
-      preserved: preScan.preserved,
-      outputSizeBytes: 0,
-    };
-  }
-
   await fs.rm(outputPath, { force: true }).catch(() => {});
 
   if (kind === "image") {
