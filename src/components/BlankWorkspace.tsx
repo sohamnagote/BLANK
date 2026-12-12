@@ -573,7 +573,7 @@ export function BlankWorkspace() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <GradientBlur color={[224, 145, 50]} radius={96} opacityDecay={0.025} />
+      <GradientBlur color={[224, 145, 50]} radius={44} opacityDecay={0.05} />
 
       <main className="relative z-10 flex min-h-dvh w-full flex-col items-center justify-between px-6 py-8 sm:px-8">
         <header className="flex w-full max-w-[720px] items-center justify-between gap-4">

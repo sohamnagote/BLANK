@@ -89,7 +89,7 @@ export function GradientBlur({
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         }
 
-        ctx.globalCompositeOperation = "lighter";
+        ctx.globalCompositeOperation = "source-over";
 
         const col = getColor();
         const grdblur = ctx.createRadialGradient(
@@ -100,9 +100,8 @@ export function GradientBlur({
           mouseRef.current.y,
           radius
         );
-        grdblur.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.45)`);
-        grdblur.addColorStop(0.2, `rgba(${col[0]},${col[1]},${col[2]},0.28)`);
-        grdblur.addColorStop(0.5, `rgba(${col[0]},${col[1]},${col[2]},0.12)`);
+        grdblur.addColorStop(0, `rgba(${col[0]},${col[1]},${col[2]},0.08)`);
+        grdblur.addColorStop(0.35, `rgba(${col[0]},${col[1]},${col[2]},0.035)`);
         grdblur.addColorStop(1, `rgba(${col[0]},${col[1]},${col[2]},0)`);
 
         circsRef.current.push({
