@@ -86,7 +86,7 @@ function parseVersionLine(raw: string): string {
 export async function checkAllBinaries(): Promise<BinaryCheckResult[]> {
   return Promise.all(
     BINARY_SPECS.map(async (spec) => {
-      const res = await spawnArgs(spec.name, spec.args, { timeoutMs: 4000 });
+      const res = await spawnArgs(spec.name, spec.args, { timeoutMs: 15000 });
       const found = !res.spawnError && res.code === 0;
       return {
         name: spec.name,
@@ -104,6 +104,6 @@ export async function isBinaryAvailable(
 ): Promise<boolean> {
   const spec = BINARY_SPECS.find((b) => b.name === name);
   if (!spec) return false;
-  const res = await spawnArgs(spec.name, spec.args, { timeoutMs: 4000 });
+  const res = await spawnArgs(spec.name, spec.args, { timeoutMs: 15000 });
   return !res.spawnError && res.code === 0;
 }

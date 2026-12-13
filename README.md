@@ -11,14 +11,22 @@ Local-only metadata cleaner and public media downloader packaged as a standalone
 
 ---
 
-## Windows Installation Guide (v1.0.0)
+## Windows Installation Guide (v1.1.0)
 
 ### Option 1: Install from Release Archive
-1. Download `BLANK-v1.0.0-win-x64.zip` and extract it.
+1. Download `BLANK-v1.1.0-win-x64.zip` and extract it.
 2. Run **`BLANK-Setup.exe`** (or run `Install-BLANK.ps1` in PowerShell).
 3. The installer verifies Microsoft Edge WebView2 Runtime (installing the official Evergreen Runtime silently if missing), copies BLANK to `%LOCALAPPDATA%\Programs\BLANK`, and creates Desktop and Start Menu shortcuts.
 4. Open **BLANK** from your Desktop or Start Menu.
 5. *(Optional)* Right-click **BLANK** on your taskbar and choose **Pin to taskbar**.
+
+## What's New in v1.1.0
+
+- **Clean mode `Ctrl+V` link support**: Paste direct media URLs or public platform links in Clean mode to fetch, scan metadata leaks, and strip them into clean files.
+- **Randomize file names setting**: Toggle **Randomize file names** in Settings to save cleaned and downloaded files as `blank_<random>.<ext>`.
+- **C2PA & IPTC removal**: Detects and strips C2PA Content Credentials and IPTC `DigitalSourceType` metadata.
+- **Subtle `GradientBlur` background**: Warm amber cursor trail tuned for low-glare contrast behind the liquid glass surface.
+- **Cold-start reliability**: Increased launcher backend health wait timeout to 90s with early-exit detection.
 
 ### Paths & Data
 - **Application binaries**: `%LOCALAPPDATA%\Programs\BLANK`
