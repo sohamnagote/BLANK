@@ -234,7 +234,105 @@ export function BlankWorkspace() {
     [scanFileItem]
   );
 
-  // Clipboard paste intake in Clean mode (blocks URL pasting in Clean mode)
+  const scanUrlItem = useCallback(
+    async (localId: string, url: string) => {
+      const controller = new AbortController();
+      controllersRef.current.set(localId, controller);
+
+      try {
+        const res = await fetch("/api/scan-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+          signal: controller.signal,
+        });
+
+        const payload = (await res.json()) as {
+          jobId?: string;
+          name?: string;
+          outputName?: string;
+          ext?: BlankFileItem["ext"];
+          kind?: BlankFileItem["kind"];
+          sizeBytes?: number;
+          leaks?: BlankFileItem["leaks"];
+          provenance?: BlankFileItem["provenance"];
+          preserved?: BlankFileItem["preserved"];
+          error?: string;
+        };
+
+        if (!res.ok) {
+          updateItem(localId, (prev) => ({
+            ...prev,
+            status: "error",
+            progress: 100,
+            error: payload.error ?? "Failed to fetch and inspect link",
+          }));
+          return;
+        }
+
+        updateItem(localId, (prev) => ({
+          ...prev,
+          jobId: payload.jobId,
+          name: payload.name ?? prev.name,
+          outputName: payload.outputName ?? prev.outputName,
+          ext: payload.ext ?? prev.ext,
+          kind: payload.kind ?? prev.kind,
+          sizeBytes: payload.sizeBytes ?? prev.sizeBytes,
+          leaks: payload.leaks ?? [],
+          provenance: payload.provenance ?? prev.provenance,
+          preserved: payload.preserved,
+          status: "ready",
+          progress: 100,
+        }));
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        updateItem(localId, (prev) => ({
+          ...prev,
+          status: "error",
+          progress: 100,
+          error: err instanceof Error ? err.message : "Link scan failed",
+        }));
+      } finally {
+        controllersRef.current.delete(localId);
+      }
+    },
+    [updateItem]
+  );
+
+  const ingestUrlsInCleanMode = useCallback(
+    async (urls: string[]) => {
+      const valid = urls.map((u) => u.trim()).filter((u) => /^https?:\/\//i.test(u));
+      if (valid.length === 0) return;
+      setNotice(null);
+
+      const pending = valid.map((url) => {
+        const id = crypto.randomUUID();
+        const item: BlankFileItem = {
+          id,
+          name: url,
+          outputName: "fetching...",
+          sizeBytes: 0,
+          ext: "mp4",
+          kind: "video",
+          status: "scanning",
+          progress: 0,
+          leaks: [],
+          afterLeaks: [],
+          provenance: { isProtected: false, mechanism: null, reason: null },
+        };
+        return { id, url, item };
+      });
+
+      setFiles((prev) => [...prev, ...pending.map((p) => p.item)]);
+
+      await Promise.all(
+        pending.map((p) => scanUrlItem(p.id, p.url))
+      );
+    },
+    [scanUrlItem]
+  );
+
+  // Clipboard paste intake in Clean mode (accepts local files AND http/https links)
   useEffect(() => {
     if (mode !== "clean") return;
 
@@ -250,14 +348,19 @@ export function BlankWorkspace() {
       }
 
       const text = clipboard.getData("text/plain").trim();
-      if (/^https?:\/\//i.test(text)) {
-        setNotice("Clean mode accepts local files only. Switch to Video or MP3 for links.");
+      const lines = text
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => /^https?:\/\//i.test(l));
+      if (lines.length > 0) {
+        e.preventDefault();
+        void ingestUrlsInCleanMode(lines);
       }
     }
 
     window.addEventListener("paste", handlePaste);
     return () => window.removeEventListener("paste", handlePaste);
-  }, [ingestFiles, mode]);
+  }, [ingestFiles, ingestUrlsInCleanMode, mode]);
 
   const downloadSingleItem = useCallback(
     async (itemId: string, jobId: string, outputName: string) => {
