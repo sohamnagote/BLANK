@@ -257,7 +257,7 @@ namespace BLANK.Desktop
                 _launcherLog.WriteLine(string.Format("MILESTONE backend_created={0}ms port={1}", _startupWatch.ElapsedMilliseconds, _port));
 
                 SetSplashStatus("Checking processing tools");
-                bool healthy = await WaitForHealthAsync(_port, 25000);
+                bool healthy = await WaitForHealthAsync(_port, 90000);
                 if (!healthy)
                 {
                     _statusMenuItem.Text = "Backend: Error";
@@ -423,12 +423,13 @@ namespace BLANK.Desktop
             }
         }
 
-        private static async Task<bool> WaitForHealthAsync(int port, int timeoutMs)
+        private async Task<bool> WaitForHealthAsync(int port, int timeoutMs)
         {
             var sw = Stopwatch.StartNew();
             string url = "http://127.0.0.1:" + port + "/healthz";
             while (sw.ElapsedMilliseconds < timeoutMs)
             {
+                if (_backendProc != null && _backendProc.HasExited) return false;
                 try
                 {
                     var req = (HttpWebRequest)WebRequest.Create(url);
