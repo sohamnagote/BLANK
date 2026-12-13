@@ -15,6 +15,7 @@ import { CheckIcon, CloseIcon, DownloadIcon } from "./Icons";
 interface DownloaderWorkspaceProps {
   mode: "video" | "mp3";
   saveFolder: string;
+  randomFilename: boolean;
   onChangeSaveFolder: (folder: string) => void;
   onLinkPaste: () => void;
   onProgressChange: (progress: number) => void;
@@ -39,6 +40,7 @@ function formatDuration(seconds: number | null): string {
 export function DownloaderWorkspace({
   mode,
   saveFolder,
+  randomFilename,
   onChangeSaveFolder,
   onLinkPaste,
   onProgressChange,
@@ -115,6 +117,7 @@ export function DownloaderWorkspace({
             quality: job.quality,
             title: job.probe?.title,
             saveFolder,
+            randomFilename,
           }),
           signal: controller.signal,
         });
@@ -220,7 +223,7 @@ export function DownloaderWorkspace({
         activeCountRef.current = Math.max(0, activeCountRef.current - 1);
       }
     },
-    [saveFolder, updateJob]
+    [randomFilename, saveFolder, updateJob]
   );
 
   // Pump queued jobs up to MAX_CONCURRENT_DOWNLOADS

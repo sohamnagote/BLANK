@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
     quality?: unknown;
     title?: unknown;
     saveFolder?: unknown;
+    randomFilename?: unknown;
   };
   try {
     body = (await request.json()) as typeof body;
@@ -36,6 +37,7 @@ export async function POST(request: NextRequest) {
   const title = typeof body.title === "string" ? body.title : undefined;
   const saveFolder =
     typeof body.saveFolder === "string" ? body.saveFolder : undefined;
+  const randomFilename = body.randomFilename === true;
 
   if (!isValidJobId(jobId) || !url.trim()) {
     return NextResponse.json(
@@ -63,6 +65,7 @@ export async function POST(request: NextRequest) {
           quality,
           title,
           saveFolder,
+          randomFilename,
           signal: request.signal,
           onProgress: (p) => {
             send({ type: "progress", ...p });

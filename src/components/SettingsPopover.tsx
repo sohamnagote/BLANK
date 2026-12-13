@@ -111,6 +111,17 @@ export function SettingsPopover({
                 })
               }
             />
+            <ToggleRow
+              label="Randomize file names"
+              description="Save cleaned and downloaded files with a random name"
+              checked={settings.randomFilename}
+              onToggle={() =>
+                onChangeSettings({
+                  ...settings,
+                  randomFilename: !settings.randomFilename,
+                })
+              }
+            />
           </div>
 
           <div className="mt-4 border-t border-white/10 pt-3">

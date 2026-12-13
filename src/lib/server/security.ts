@@ -74,3 +74,10 @@ export function buildCleanOutputName(filename: string): string {
   const ext = safe.slice(dot);
   return `${stem}_clean${ext}`;
 }
+
+export function buildRandomOutputName(filename: string, randomToken: string): string {
+  const safe = sanitizeFilename(filename);
+  const dot = safe.lastIndexOf(".");
+  const ext = dot > 0 ? safe.slice(dot) : "";
+  return `blank_${randomToken}${ext}`;
+}

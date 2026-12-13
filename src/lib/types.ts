@@ -77,6 +77,7 @@ export interface BinaryCheckResult {
 export interface BlankSettings {
   autoDownload: boolean;
   zipBatches: boolean;
+  randomFilename: boolean;
   saveFolder: string;
 }
 

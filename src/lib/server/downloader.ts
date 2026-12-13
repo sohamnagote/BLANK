@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -357,6 +358,7 @@ export interface StartDownloadOptions {
   quality: VideoQualityTier;
   title?: string;
   saveFolder?: string;
+  randomFilename?: boolean;
   signal?: AbortSignal;
   onProgress?: (data: {
     progress: number;
@@ -394,9 +396,12 @@ export async function startMediaDownload(
   await fs.mkdir(saveFolder, { recursive: true });
 
   const targetExt = options.mode === "mp3" ? "mp3" : "mp4";
+  const rawBase = options.randomFilename
+    ? `blank_${randomBytes(5).toString("hex")}`
+    : options.title || detectPlatformFromUrl(validated.url);
   const baseName = await allocateUniqueBaseName(
     saveFolder,
-    options.title || detectPlatformFromUrl(validated.url),
+    rawBase,
     targetExt
   );
   const outputTemplate = path.join(saveFolder, `${baseName}.%(ext)s`);

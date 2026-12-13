@@ -53,6 +53,7 @@ export function BlankWorkspace() {
   const [settings, setSettings] = useState<BlankSettings>({
     autoDownload: true,
     zipBatches: true,
+    randomFilename: false,
     saveFolder: "",
   });
   const [_downloadProgress, setDownloadProgress] = useState(0);
@@ -434,7 +435,10 @@ export function BlankWorkspace() {
             const res = await fetch("/api/clean", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ jobId: item.jobId }),
+              body: JSON.stringify({
+                jobId: item.jobId,
+                randomFilename: settings.randomFilename,
+              }),
               signal: controller.signal,
             });
 
@@ -466,6 +470,7 @@ export function BlankWorkspace() {
                   const evt = JSON.parse(line) as {
                     type: string;
                     progress?: number;
+                    outputName?: string;
                     afterLeaks?: BlankFileItem["afterLeaks"];
                     preserved?: BlankFileItem["preserved"];
                     outputSizeBytes?: number;
@@ -485,10 +490,12 @@ export function BlankWorkspace() {
                       progress: 100,
                     }));
                   } else if (evt.type === "done") {
+                    const finalOutName = evt.outputName ?? item.outputName;
                     updateItem(item.id, (prev) => ({
                       ...prev,
                       status: "cleaned",
                       progress: 100,
+                      outputName: finalOutName,
                       afterLeaks: evt.afterLeaks ?? [],
                       preserved: evt.preserved ?? prev.preserved,
                       outputSizeBytes: evt.outputSizeBytes,
@@ -496,7 +503,7 @@ export function BlankWorkspace() {
                     completed.push({
                       id: item.id,
                       jobId: item.jobId,
-                      outputName: item.outputName,
+                      outputName: finalOutName,
                     });
                   } else if (evt.type === "error") {
                     updateItem(item.id, (prev) => ({
@@ -548,6 +555,7 @@ export function BlankWorkspace() {
     files,
     isRunningBatch,
     settings.autoDownload,
+    settings.randomFilename,
     settings.zipBatches,
     updateItem,
   ]);
@@ -734,6 +742,7 @@ export function BlankWorkspace() {
                 <DownloaderWorkspace
                   mode={mode}
                   saveFolder={settings.saveFolder}
+                  randomFilename={settings.randomFilename}
                   onChangeSaveFolder={(folder) =>
                     setSettings((prev) => ({ ...prev, saveFolder: folder }))
                   }

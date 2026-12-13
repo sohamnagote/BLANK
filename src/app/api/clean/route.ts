@@ -1,7 +1,13 @@
+import { randomBytes } from "node:crypto";
+import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { cleanMediaFile } from "@/lib/server/cleaner";
-import { isValidJobId, validateLocalRequestHeaders } from "@/lib/server/security";
-import { deleteJobTemp, readJobMeta } from "@/lib/server/temp";
+import {
+  buildRandomOutputName,
+  isValidJobId,
+  validateLocalRequestHeaders,
+} from "@/lib/server/security";
+import { deleteJobTemp, readJobMeta, writeJobMeta } from "@/lib/server/temp";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,14 +18,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: sec.reason }, { status: 403 });
   }
 
-  let body: { jobId?: unknown };
+  let body: { jobId?: unknown; randomFilename?: unknown };
   try {
-    body = (await request.json()) as { jobId?: unknown };
+    body = (await request.json()) as { jobId?: unknown; randomFilename?: unknown };
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
   const jobId = typeof body.jobId === "string" ? body.jobId : "";
+  const randomFilename = body.randomFilename === true;
   if (!isValidJobId(jobId)) {
     return NextResponse.json({ error: "Invalid jobId" }, { status: 400 });
   }
@@ -39,6 +46,21 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  let targetOutputName = meta.outputName;
+  let targetOutputPath = meta.outputPath;
+  if (randomFilename) {
+    targetOutputName = buildRandomOutputName(
+      meta.originalName,
+      randomBytes(5).toString("hex")
+    );
+    targetOutputPath = path.join(path.dirname(meta.outputPath), targetOutputName);
+    await writeJobMeta({
+      ...meta,
+      outputName: targetOutputName,
+      outputPath: targetOutputPath,
+    });
+  }
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -54,7 +76,7 @@ export async function POST(request: NextRequest) {
       try {
         const result = await cleanMediaFile({
           inputPath: meta.inputPath,
-          outputPath: meta.outputPath,
+          outputPath: targetOutputPath,
           kind: meta.kind,
           jobId: meta.jobId,
           signal: request.signal,
@@ -72,6 +94,7 @@ export async function POST(request: NextRequest) {
         } else {
           send({
             type: "done",
+            outputName: targetOutputName,
             afterLeaks: result.afterLeaks,
             preserved: result.preserved,
             outputSizeBytes: result.outputSizeBytes,
