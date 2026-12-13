@@ -253,6 +253,11 @@ namespace BLANK.Desktop
                 _port = FindAvailablePort(3737);
                 _appOrigin = "http://127.0.0.1:" + _port;
 
+                // Start WebView2 initialization in parallel with backend startup
+                string wvData = Path.Combine(_dataDir, "webview2");
+                Directory.CreateDirectory(wvData);
+                Task webViewTask = InitWebView2Async(wvData);
+
                 StartBackendProcess();
                 _launcherLog.WriteLine(string.Format("MILESTONE backend_created={0}ms port={1}", _startupWatch.ElapsedMilliseconds, _port));
 
@@ -269,23 +274,36 @@ namespace BLANK.Desktop
                 _statusMenuItem.Text = "Backend: Running";
                 _launcherLog.WriteLine(string.Format("MILESTONE health_ready={0}ms", _startupWatch.ElapsedMilliseconds));
 
-                SetSplashStatus("Preparing workspace");
-                string wvData = Path.Combine(_dataDir, "webview2");
-                Directory.CreateDirectory(wvData);
-                var env = await CoreWebView2Environment.CreateAsync(null, wvData);
-                await _webView.EnsureCoreWebView2Async(env);
-
+                SetSplashStatus("Opening BLANK");
+                await webViewTask;
                 ConfigureWebView2Security();
 
-                SetSplashStatus("Opening BLANK");
                 _launcherLog.WriteLine(string.Format("MILESTONE navigation_started={0}ms", _startupWatch.ElapsedMilliseconds));
-                _webView.CoreWebView2.NavigationCompleted += (s, args) =>
+                int navRetries = 0;
+                _webView.CoreWebView2.NavigationCompleted += async (s, args) =>
                 {
-                    if (args.IsSuccess && !_webView.Visible)
+                    if (args.IsSuccess)
                     {
-                        _webView.Visible = true;
-                        _splashPanel.Visible = false;
-                        _launcherLog.WriteLine(string.Format("MILESTONE app_ready={0}ms", _startupWatch.ElapsedMilliseconds));
+                        if (!_webView.Visible)
+                        {
+                            _webView.Visible = true;
+                            _splashPanel.Visible = false;
+                            _launcherLog.WriteLine(string.Format("MILESTONE app_ready={0}ms", _startupWatch.ElapsedMilliseconds));
+                        }
+                    }
+                    else
+                    {
+                        _launcherLog.WriteLine("Navigation failed: " + args.WebErrorStatus);
+                        if (navRetries < 2)
+                        {
+                            navRetries++;
+                            await Task.Delay(300);
+                            _webView.CoreWebView2.Navigate(_appOrigin);
+                        }
+                        else
+                        {
+                            SetSplashStatus("Failed to load BLANK (" + args.WebErrorStatus + ")");
+                        }
                     }
                 };
                 _webView.CoreWebView2.Navigate(_appOrigin);
@@ -297,6 +315,12 @@ namespace BLANK.Desktop
                 _statusMenuItem.Text = "Backend: Error";
                 SetSplashStatus("Startup error: " + ex.Message);
             }
+        }
+
+        private async Task InitWebView2Async(string wvData)
+        {
+            var env = await CoreWebView2Environment.CreateAsync(null, wvData);
+            await _webView.EnsureCoreWebView2Async(env);
         }
 
         private void ConfigureWebView2Security()
@@ -440,7 +464,7 @@ namespace BLANK.Desktop
                     }
                 }
                 catch { }
-                await Task.Delay(200);
+                await Task.Delay(50);
             }
             return false;
         }
