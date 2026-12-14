@@ -10,3 +10,5 @@ services:
         value: "true"
       - key: NEXT_TELEMETRY_DISABLED
         value: "1"
+      - key: GOOGLE_DRIVE_API_KEY
+        sync: false

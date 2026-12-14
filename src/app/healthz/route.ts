@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     ok: true,
     name: "BLANK",
-    version: "1.1.0",
+    version: "1.2.0",
     pid: process.pid,
     ready: true,
     port: Number(process.env.PORT || 3737),

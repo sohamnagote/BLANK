@@ -160,7 +160,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $env:APPDATA "Micros
 $uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\BLANK"
 New-Item -Path $uninstKey -Force | Out-Null
 Set-ItemProperty -Path $uninstKey -Name "DisplayName" -Value "BLANK"
-Set-ItemProperty -Path $uninstKey -Name "DisplayVersion" -Value "1.1.0"
+Set-ItemProperty -Path $uninstKey -Name "DisplayVersion" -Value "1.2.0"
 Set-ItemProperty -Path $uninstKey -Name "Publisher" -Value "BLANK"
 Set-ItemProperty -Path $uninstKey -Name "InstallLocation" -Value $InstallDir
 Set-ItemProperty -Path $uninstKey -Name "DisplayIcon" -Value $icoPath
