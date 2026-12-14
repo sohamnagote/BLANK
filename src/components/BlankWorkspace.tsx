@@ -12,6 +12,7 @@ import {
 import {
   parseDriveUrl,
   planWaves,
+  type DriveListItem,
   type DriveListResult,
 } from "@/lib/drive";
 import {
@@ -87,7 +88,7 @@ export function BlankWorkspace() {
     waveItemDone?: number;
     waveItemTotal?: number;
     deliveredCount?: number;
-    failedItems?: Array<{ name: string; reason: string }>;
+    failedItems?: Array<{ name: string; reason: string; item?: DriveListItem }>;
     failedExpanded?: boolean;
   }>(null);
   const driveCancelledRef = useRef(false);
@@ -844,22 +845,24 @@ export function BlankWorkspace() {
   }, [downloadBatchZip, downloadSingleItem, handleCleanAll, settings]);
 
   const runDriveBulk = useCallback(
-    async (choice: "photos" | "videos") => {
+    async (choice: "photos" | "videos", retryItems?: DriveListItem[]) => {
       if (driveRunnerRef.current) return;
       const result = driveFolder?.result;
-      if (!result) return;
+      if (!result && !retryItems) return;
 
       const targetKind = choice === "photos" ? "image" : "video";
-      const chosenItems = result.items.filter((it) => it.kind === targetKind);
+      const chosenItems =
+        retryItems ??
+        (result?.items.filter((it) => it.kind === targetKind) ?? []);
       if (chosenItems.length === 0) return;
 
       const waves = planWaves(chosenItems);
       driveCancelledRef.current = false;
       driveRunnerRef.current = true;
 
-      let deliveredCount = 0;
+      let deliveredCount = retryItems ? (driveFolder?.deliveredCount ?? 0) : 0;
       const allCompleted: Array<{ id: string; jobId: string; outputName: string }> = [];
-      const failedItems: Array<{ name: string; reason: string }> = [];
+      const failedItems: Array<{ name: string; reason: string; item?: DriveListItem }> = [];
 
       setDriveFolder((prev) =>
         prev
@@ -925,12 +928,30 @@ export function BlankWorkspace() {
                 const row = waveRows[idx];
                 if (!entry || !row) continue;
 
-                const scanned = await scanDriveItem(row.id, {
+                let scanned = await scanDriveItem(row.id, {
                   fileId: entry.id,
                   name: entry.name,
                   mimeType: entry.mimeType,
                   resourceKey: entry.resourceKey,
                 });
+
+                if ((!scanned || scanned.status !== "ready") && !driveCancelledRef.current) {
+                  await new Promise((r) => setTimeout(r, 1000));
+                  if (!driveCancelledRef.current) {
+                    updateItem(row.id, (prev) => ({
+                      ...prev,
+                      status: "scanning",
+                      progress: 0,
+                      error: undefined,
+                    }));
+                    scanned = await scanDriveItem(row.id, {
+                      fileId: entry.id,
+                      name: entry.name,
+                      mimeType: entry.mimeType,
+                      resourceKey: entry.resourceKey,
+                    });
+                  }
+                }
 
                 scanDone += 1;
                 setDriveFolder((prev) =>
@@ -943,9 +964,8 @@ export function BlankWorkspace() {
                   failedItems.push({
                     name: entry.name,
                     reason:
-                      scanned?.status === "protected"
-                        ? "Provenance protected"
-                        : "Failed to download or scan",
+                      scanned?.error ?? "Failed to download or scan",
+                    item: entry,
                   });
                 }
               }
@@ -965,9 +985,11 @@ export function BlankWorkspace() {
             const completedIdSet = new Set(completed.map((c) => c.id));
             for (const r of readyItems) {
               if (!completedIdSet.has(r.id) && !driveCancelledRef.current) {
+                const origItem = wave.find((w) => w.name === r.name);
                 failedItems.push({
                   name: r.name,
                   reason: "Cleaning failed",
+                  item: origItem,
                 });
               }
             }
@@ -1003,13 +1025,15 @@ export function BlankWorkspace() {
 
         // Deliver all cleaned files from the folder in ONE single ZIP
         if (!driveCancelledRef.current && allCompleted.length > 0) {
-          const zipName = `blank_drive_${choice}.zip`;
+          const zipName = retryItems
+            ? `blank_drive_${choice}_retry.zip`
+            : `blank_drive_${choice}.zip`;
           const deliveredOk = await downloadBatchZipRef.current(
             allCompleted.map((c) => ({ id: c.id, jobId: c.jobId })),
             zipName
           );
           if (deliveredOk) {
-            deliveredCount = allCompleted.length;
+            deliveredCount += allCompleted.length;
           } else {
             for (const c of allCompleted) {
               failedItems.push({
@@ -1058,7 +1082,7 @@ export function BlankWorkspace() {
         );
       }
     },
-    [driveFolder?.result, scanDriveItem]
+    [driveFolder?.deliveredCount, driveFolder?.result, scanDriveItem, updateItem]
   );
 
   const handleStopDriveBulk = useCallback(async () => {
@@ -1564,16 +1588,42 @@ export function BlankWorkspace() {
                               </div>
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDriveFolder(null);
-                                setFiles([]);
-                              }}
-                              className="h-8 rounded-lg px-3 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:bg-white/[0.05] hover:text-[var(--ink-primary)]"
-                            >
-                              Close
-                            </button>
+                            <div className="flex items-center gap-2">
+                              {(driveFolder.failedItems?.some((fi) => fi.item) ?? false) &&
+                              driveFolder.choice ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const retryList = (driveFolder.failedItems ?? [])
+                                      .map((fi) => fi.item)
+                                      .filter((it): it is DriveListItem => Boolean(it));
+                                    if (retryList.length > 0 && driveFolder.choice) {
+                                      void runDriveBulk(driveFolder.choice, retryList);
+                                    }
+                                  }}
+                                  className="h-8 rounded-lg bg-[var(--accent)] px-3 text-xs font-medium text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+                                >
+                                  Retry failed (
+                                  {
+                                    (driveFolder.failedItems ?? []).filter((fi) =>
+                                      Boolean(fi.item)
+                                    ).length
+                                  }
+                                  )
+                                </button>
+                              ) : null}
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setDriveFolder(null);
+                                  setFiles([]);
+                                }}
+                                className="h-8 rounded-lg px-3 text-xs font-medium text-[var(--ink-muted)] transition-colors hover:bg-white/[0.05] hover:text-[var(--ink-primary)]"
+                              >
+                                Close
+                              </button>
+                            </div>
                           </div>
 
                           {driveFolder.failedExpanded &&

@@ -106,6 +106,7 @@ export async function cleanMediaFile(options: CleanOptions): Promise<CleanResult
   if (kind === "image") {
     onProgress?.(25);
     const exifArgs = [
+      "-m",
       "-all=",
       "-tagsFromFile",
       "@",

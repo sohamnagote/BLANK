@@ -486,6 +486,7 @@ describe("Blank image cleaning (exiftool argument & ICC/Orientation contract)", 
 
       const cleanCall = exifCalls.find((c) => c.includes("-all="));
       expect(cleanCall).toEqual([
+        "-m",
         "-all=",
         "-tagsFromFile",
         "@",

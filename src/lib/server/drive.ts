@@ -18,7 +18,7 @@ const ALLOWED_OUTBOUND_HOSTS = new Set([
 
 const MAX_FOLDER_DEPTH = 6;
 const MAX_TOTAL_ENTRIES = 3000;
-const RETRY_DELAYS_MS = [800, 2000] as const;
+const RETRY_DELAYS_MS = [1000, 2500, 5000] as const;
 
 function getDriveApiKey(): string {
   return process.env.GOOGLE_DRIVE_API_KEY?.trim() ?? "";
@@ -82,19 +82,37 @@ async function fetchDriveWithRetry(
   assertAllowedDriveUrl(url);
 
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
-    const res = await fetch(url, {
-      ...init,
-      redirect: "follow",
-      referrerPolicy: "no-referrer",
-      signal,
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        ...init,
+        redirect: "follow",
+        referrerPolicy: "no-referrer",
+        signal,
+      });
+    } catch (err) {
+      if (signal?.aborted || attempt >= RETRY_DELAYS_MS.length) {
+        throw err;
+      }
+      const delay = RETRY_DELAYS_MS[attempt] ?? 1000;
+      await sleep(delay, signal);
+      continue;
+    }
 
     if (res.url) {
       assertAllowedRedirectTarget(res.url);
     }
 
+    let isRateLimit403 = false;
+    if (res.status === 403 && attempt < RETRY_DELAYS_MS.length) {
+      const cloneText = await res.clone().text().catch(() => "");
+      if (/rateLimitExceeded|userRateLimitExceeded/i.test(cloneText)) {
+        isRateLimit403 = true;
+      }
+    }
+
     const shouldRetry =
-      (res.status === 429 || res.status >= 500) &&
+      (res.status === 429 || res.status >= 500 || isRateLimit403) &&
       attempt < RETRY_DELAYS_MS.length;
 
     if (!shouldRetry) {
@@ -104,7 +122,7 @@ async function fetchDriveWithRetry(
     if (res.body) {
       await res.body.cancel().catch(() => {});
     }
-    const delay = RETRY_DELAYS_MS[attempt] ?? 800;
+    const delay = RETRY_DELAYS_MS[attempt] ?? 1000;
     await sleep(delay, signal);
   }
 
@@ -467,7 +485,7 @@ export async function fetchDriveFileMetadata(
 
 function parseDriveConfirmForm(html: string): string | null {
   const formMatch = html.match(
-    /<form[^>]*id="download-form"[^>]*action="([^"]+)"[^>]*>([\s\S]*?)<\/form>/i
+    /<form[^>]*action="([^"]*(?:usercontent\.google\.com|export=download)[^"]*)"[^>]*>([\s\S]*?)<\/form>/i
   );
   if (!formMatch) return null;
 
